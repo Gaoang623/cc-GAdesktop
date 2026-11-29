@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-ccgadesktop-panel="1">
+<head>
+<meta charset="utf-8">
+<title>窗口实时视图</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 10px 30px rgba(0,0,0,.35))}
+  #badge{position:fixed;left:10px;bottom:8px;font:12px/1.5 system-ui,"Microsoft YaHei",sans-serif;
+         color:#eef2f7;background:rgba(10,13,20,.45);border:1px solid rgba(255,255,255,.12);padding:3px 10px;border-radius:8px;z-index:9}
+  #empty{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+         color:rgba(236,241,247,.8);text-shadow:0 1px 3px rgba(0,0,0,.6);font:14px system-ui,"Microsoft YaHei",sans-serif}
+</style>
+</head>
+<body>
+  <div id="badge">窗口实时视图</div>
+  <div id="empty">等待第一帧…（软件需已打开、窗口保持“还原”状态；最小化时无画面，被遮挡没关系）</div>
+  <img id="v" alt="">
+  <script>
+    // ?img=<绝对路径或文件名>&name=<显示名>&ms=<刷新间隔ms>
+    const q = new URLSearchParams(location.search);
+    const raw = q.get('img') || 'win_live.jpg';
+    // Windows 绝对路径 → 规范 file:/// URL（不依赖 Chromium 对 "C:\..." 相对解析的特例；空格/中文也安全）
+    const src = /^[A-Za-z]:[\\/]/.test(raw) ? encodeURI('file:///' + raw.replace(/\\/g, '/')) : raw;
+    const name = q.get('name') || raw;
+    const ms = Math.max(200, parseInt(q.get('ms') || '1000', 10));
+    document.title = name + ' · 实时画面';
+    let n = 0, fails = 0;
+    const img = document.getElementById('v');
+    const badge = document.getElementById('badge');
+    const empty = document.getElementById('empty');
+    function tick() {
+      const next = src + (src.includes('?') ? '&' : '?') + 't=' + Date.now();
+      const probe = new Image();
+      probe.onload = () => {
+        img.src = next; empty.style.display = 'none'; fails = 0;
+        badge.textContent = name + ' · 第 ' + (++n) + ' 帧 · ' + new Date().toLocaleTimeString();
+      };
+      probe.onerror = () => {
+        fails++;
+        badge.textContent = name + ' · 无信号（第 ' + fails + ' 次）— 软件没打开、窗口最小化，或 AI 空闲后已自动停止抓取';
+      };
+      probe.src = next;
+    }
+    tick(); setInterval(tick, ms);
+  </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN" data-ccgadesktop-panel="1">
+<head>
+<meta charset="utf-8">
+<title>实时画面</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #v { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 10px 30px rgba(0,0,0,.35)); }
+  #hud { position: fixed; top: 8px; right: 10px; display: flex; gap: 8px; align-items: center;
+         font: 12px "Segoe UI", "Microsoft YaHei UI", sans-serif; color: #eef2f7;
+         background: rgba(10,13,20,.45); border: 1px solid rgba(255,255,255,.12); padding: 4px 8px; border-radius: 10px; }
+  button { background: rgba(255,255,255,.08); color: #eef2f7; border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
+           padding: 3px 10px; cursor: pointer; font-size: 12px; }
+  button:hover { background: rgba(255,255,255,.18); }
+</style>
+</head>
+<body>
+  <img id="v" alt="实时画面">
+  <div id="hud"><span id="st">连接中…</span><button id="stop">停止捕获</button></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const id = q.get('id') || '';
+    const name = q.get('name') || '';
+    if (name) document.title = '实时画面 · ' + name;
+    const img = document.getElementById('v');
+    const st = document.getElementById('st');
+    function load() { img.src = '/mjpg/' + id + '?t=' + Date.now(); }
+    img.addEventListener('load', () => { st.textContent = '直播中'; });
+    img.addEventListener('error', () => { st.textContent = '重连中…'; setTimeout(load, 1200); });
+    document.getElementById('stop').addEventListener('click', async () => {
+      try {
+        await fetch('/live/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
+      } catch (e) { /* ignore */ }
+      st.textContent = '已停止';
+    });
+    load();
+  </script>
+</body>
+</html>

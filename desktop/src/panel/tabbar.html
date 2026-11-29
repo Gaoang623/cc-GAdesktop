@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>面板标签栏</title>
+<style>
+  /* 透明玻璃标签栏（2026-09-23）：透出 ccgadesktop 壁纸，轻微暗色衬底保证文字可读 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: rgba(236,241,247,.78);
+    font: 12px/1 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; }
+  #bar { display: flex; align-items: center; height: 36px; gap: 2px; padding: 0 6px; box-sizing: border-box; position: relative;
+    background: linear-gradient(180deg, rgba(10,13,20,.34), rgba(10,13,20,.16));
+    border-bottom: 1px solid rgba(255,255,255,.10); text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+  .navbtn { flex: 0 0 auto; width: 26px; height: 24px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px;
+    background: rgba(255,255,255,.06); color: rgba(236,241,247,.85); cursor: pointer; font-size: 13px; line-height: 1;
+    text-shadow: inherit; transition: background .15s, border-color .15s; }
+  .navbtn:hover { color: #fff; background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.28); }
+  #list { display: flex; flex: 1; gap: 3px; overflow-x: auto; overflow-y: hidden; margin: 0 4px;
+    scrollbar-width: none; align-items: center; height: 100%; box-sizing: border-box; }
+  #list::-webkit-scrollbar { display: none; }
+  .tab { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 230px;
+    padding: 5px 8px 5px 12px; border: 1px solid transparent;
+    border-radius: 9px; cursor: pointer; color: rgba(236,241,247,.66); transition: background .15s, color .15s; }
+  .tab:hover { background: rgba(255,255,255,.08); color: rgba(255,255,255,.9); }
+  .tab.active { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.22); color: #fff;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .tab.dragging { opacity: .45; }
+  .tab.dropbefore { box-shadow: -2px 0 0 #8fc7ff; }
+  .tab.dropafter  { box-shadow:  2px 0 0 #8fc7ff; }
+  .tab .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+  .tab .x { flex: 0 0 auto; padding: 0 4px; border-radius: 5px; opacity: .6; }
+  .tab .x:hover { background: rgba(255,255,255,.2); opacity: 1; }
+  #dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #3fb950; margin: 0 6px; cursor: default;
+    box-shadow: 0 0 6px rgba(63,185,80,.7); }
+  #dot.warn { background: #d29922; box-shadow: 0 0 6px rgba(210,153,34,.7); }
+  #dot.bad { background: #f85149; box-shadow: 0 0 6px rgba(248,81,73,.7); }
+  /* 提示与下拉菜单需要看得清：保持较实的深色玻璃 */
+  #toast { position: fixed; left: 8px; bottom: 4px; background: rgba(14,18,26,.9); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 8px; padding: 3px 9px; color: #eef2f7; display: none; z-index: 20; max-width: 90%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #flyout { position: fixed; right: 8px; top: 38px; background: rgba(14,18,26,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 10px;
+    padding: 6px; min-width: 240px; max-width: 420px; max-height: 60vh; overflow: auto; display: none; z-index: 30;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45); text-shadow: none; }
+  #flyout .it { padding: 6px 10px; border-radius: 6px; cursor: pointer; color: #cfd7e2; display: flex; gap: 8px; }
+  #flyout .it:hover { background: rgba(255,255,255,.1); color: #fff; }
+  #flyout .hd { padding: 4px 10px 6px; color: #8a95a5; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 4px; }
+  #flyout .sub { color: #8a95a5; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <button class="navbtn" id="back" title="后退 (Alt+←)">&#8592;</button>
+    <button class="navbtn" id="fwd" title="前进 (Alt+→)">&#8594;</button>
+    <button class="navbtn" id="rel" title="刷新">&#8635;</button>
+    <div id="list"></div>
+    <button class="navbtn" id="shot" title="当前标签截图 (PNG)">&#128247;</button>
+    <button class="navbtn" id="live" title="实时直播：看 AI 操作软件">&#128249;</button>
+    <button class="navbtn" id="new" title="新标签页 (Ctrl+T)">+</button>
+    <span id="dot" title="状态正常"></span>
+  </div>
+  <div id="flyout"></div>
+  <div id="toast"></div>
+
+  <script>
+    const api = window.ccGAdesktopTabs || {};
+    const list = document.getElementById('list');
+    const flyout = document.getElementById('flyout');
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    let dragId = null;
+
+    function toast(msg) {
+      if (!msg) return;
+      toastEl.textContent = msg;
+      toastEl.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.display = 'none'; }, 4000);
+    }
+
+    function render(payload) {
+      const tabs = (payload && payload.tabs) || [];
+      const st = (payload && payload.status) || {};
+      list.innerHTML = '';
+      for (const t of tabs) {
+        const el = document.createElement('div');
+        el.className = 'tab' + (t.active ? ' active' : '');
+        el.title = t.title;
+        el.draggable = true;
+        el.dataset.id = t.id;
+        const n = document.createElement('span');
+        n.className = 't';
+        n.textContent = t.title || '未命名';
+        const x = document.createElement('span');
+        x.className = 'x';
+        x.textContent = '×';
+        x.title = '关闭标签页 (中键同样可关)';
+        x.addEventListener('click', (e) => { e.stopPropagation(); api.close && api.close(t.id); });
+        el.appendChild(n);
+        el.appendChild(x);
+        el.addEventListener('click', () => { api.select && api.select(t.id); });
+        el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); api.close && api.close(t.id); } });
+        // ③ 拖拽重排
+        el.addEventListener('dragstart', (e) => { dragId = t.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+        el.addEventListener('dragend', () => { dragId = null; el.classList.remove('dragging'); document.querySelectorAll('.tab').forEach(z => z.classList.remove('dropbefore','dropafter')); });
+        el.addEventListener('dragover', (e) => {
+          if (dragId == null || dragId === t.id) return;
+          e.preventDefault();
+          const r = el.getBoundingClientRect();
+          const after = (e.clientX - r.left) > r.width / 2;
+          el.classList.toggle('dropafter', after);
+          el.classList.toggle('dropbefore', !after);
+        });
+        el.addEventListener('dragleave', () => el.classList.remove('dropbefore', 'dropafter'));
+        el.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (dragId == null || dragId === t.id) return;
+          const r = el.getBoundingClientRect();
+          const after = (e.clientX - r.left) > r.width / 2;
+          const ids = [...document.querySelectorAll('.tab')].map(z => Number(z.dataset.id));
+          let to = ids.indexOf(t.id) + (after ? 1 : 0);
+          if (ids.indexOf(dragId) < to) to = Math.max(0, to - 1);
+          api.move && api.move(dragId, to);
+          dragId = null;
+        });
+        list.appendChild(el);
+      }
+      // 状态点（⑦）：CDP 不可用 / 提示消息
+      const dot = document.getElementById('dot');
+      if (st.cdp === 'down') { dot.className = 'bad'; dot.title = 'AI 驱动通道(CDP)不可用 — 重启应用可恢复'; }
+      else if (st.cdp === 'starting') { dot.className = 'warn'; dot.title = 'CDP 启动中…'; }
+      else { dot.className = ''; dot.title = '状态正常'; }
+      if (st.msg) { toast(st.msg); st.msg = ''; }
+    }
+    window.__tabs = { render };
+
+    function closeFlyout() { flyout.style.display = 'none'; flyout.innerHTML = ''; }
+    function item(label, sub, onClick) {
+      const el = document.createElement('div');
+      el.className = 'it';
+      const t = document.createElement('div');
+      t.textContent = label;
+      el.appendChild(t);
+      if (sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = sub; el.appendChild(s); }
+      el.addEventListener('click', () => { closeFlyout(); onClick(); });
+      flyout.appendChild(el);
+      return el;
+    }
+    function head(text) { const el = document.createElement('div'); el.className = 'hd'; el.textContent = text; flyout.appendChild(el); }
+
+    // ④ 直播入口
+    document.getElementById('live').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (flyout.style.display === 'block') { closeFlyout(); return; }
+      flyout.innerHTML = ''; flyout.style.display = 'block';
+      head('实时直播（AI 操作过程）');
+      item('🖥 整个桌面', '全屏 1080p 直播（较吃资源）', () => api.liveDesktop && api.liveDesktop());
+      head('单个软件窗口（点选，无窗口列表时稍等）');
+      try {
+        const wins = await (api.liveWindows ? api.liveWindows() : Promise.resolve([]));
+        if (!wins || !wins.length) { item('（没有可用窗口）', '', () => {}); }
+        else for (const w of wins.slice(0, 20)) {
+          item('▸ ' + (w.title || '(无标题)').slice(0, 40), `${w.w}×${w.h}`, () => api.liveWindow && api.liveWindow(w.title));
+        }
+      } catch (err) { item('读取窗口列表失败', String(err && err.message || err), () => {}); }
+      head('');
+      item('⏹ 停止全部直播', '', () => api.liveStopAll && api.liveStopAll());
+    });
+    document.addEventListener('click', () => closeFlyout());
+
+    document.getElementById('back').addEventListener('click', () => api.nav && api.nav('back'));
+    document.getElementById('fwd').addEventListener('click', () => api.nav && api.nav('forward'));
+    document.getElementById('rel').addEventListener('click', () => api.nav && api.nav('reload'));
+    document.getElementById('new').addEventListener('click', () => api.newTab && api.newTab());
+    // ⑥ 截图
+    document.getElementById('shot').addEventListener('click', async () => {
+      try { const r = await (api.screenshot ? api.screenshot() : null); if (r && r.ok) toast('截图已保存: ' + r.path); else if (r) toast('截图失败: ' + r.error); } catch { /* ignore */ }
+    });
+  </script>
+</body>
+</html>

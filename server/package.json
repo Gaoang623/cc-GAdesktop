@@ -1,0 +1,18 @@
+{
+  "name": "cc-gadesktop-server",
+  "version": "0.1.0",
+  "description": "cc-GAdesktop server component — Claude Code Web UI",
+  "type": "module",
+  "bin": {
+    "ccgadesktop": "bin/ccgadesktop.js"
+  },
+  "scripts": {
+    "start": "node bin/ccgadesktop.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.332",
+    "ws": "^8.0.0"
+  },
+  "license": "MIT",
+  "author": "Ang_Gao"
+}

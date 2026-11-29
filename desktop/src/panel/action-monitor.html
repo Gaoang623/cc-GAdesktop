@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN" data-ccgadesktop-panel="1">
+<head>
+<meta charset="utf-8">
+<title>AI 操作监视器</title>
+<style>
+  /* 透明玻璃风格（2026-09-23）：透出 ccgadesktop 壁纸；每条记录是一张半透明卡片，文字带阴影保证可读 */
+  html,body{margin:0;height:100%;background:transparent;color:rgba(236,241,247,.8);overflow:hidden;
+    font:13px/1.5 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  #hd{display:flex;align-items:center;gap:10px;padding:10px 16px;
+    background:linear-gradient(180deg,rgba(10,13,20,.30),rgba(10,13,20,.10));border-bottom:1px solid rgba(255,255,255,.08)}
+  #dot{width:9px;height:9px;border-radius:50%;background:#3fb950;box-shadow:0 0 8px rgba(63,185,80,.8)}
+  #dot.off{background:#8b949e;box-shadow:none} #dot.err{background:#f85149;box-shadow:0 0 8px rgba(248,81,73,.8)}
+  #ttl{color:#fff;font-weight:600;letter-spacing:.3px}
+  #sub{color:rgba(236,241,247,.62);font-size:12px;margin-left:auto}
+  #list{height:calc(100% - 46px);overflow-y:auto;padding:8px 10px 14px;box-sizing:border-box}
+  #list::-webkit-scrollbar{width:6px} #list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px}
+  .it{display:flex;flex-wrap:wrap;column-gap:10px;padding:5px 12px;margin:0 0 5px;align-items:baseline;border-radius:9px;cursor:pointer;
+    background:rgba(10,13,20,.30);border:1px solid rgba(255,255,255,.07);transition:background .2s}
+  .it:hover{background:rgba(10,13,20,.42)}
+  .it.run{background:rgba(59,130,246,.20);border-color:rgba(143,199,255,.30)}
+  .it.fail{background:rgba(248,81,73,.18);border-color:rgba(248,81,73,.30)}
+  .tm{flex:0 0 auto;color:rgba(236,241,247,.55);font-variant-numeric:tabular-nums;font-size:12px}
+  .tl{flex:0 0 auto;min-width:58px;font-size:12px;font-weight:600;color:rgba(236,241,247,.85)}
+  .tl.PowerShell,.tl.Bash{color:#ffd479} .tl.Edit,.tl.Write,.tl.MultiEdit{color:#9fd0ff} .tl.Read,.tl.Glob,.tl.Grep{color:rgba(236,241,247,.7)}
+  .tl[data-mcp="1"]{color:#e0c3ff}
+  .st{flex:0 0 auto;font-size:12px;color:#7ee39a}
+  .st.fail{color:#ff8a82} .st.run{color:#9fd0ff}
+  .dt{flex:1 1 0;min-width:0;overflow:hidden;color:#f2f5f8;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+  .se{flex:0 1 auto;max-width:30%;overflow:hidden;color:rgba(236,241,247,.62);font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+  .rs{display:none;flex:0 0 100%;box-sizing:border-box;max-height:240px;margin-top:4px;overflow:auto;color:rgba(236,241,247,.8);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+  .it.open .rs{display:block}
+  .it:focus-visible{outline:2px solid rgba(143,199,255,.8);outline-offset:1px}
+  #empty{margin:24px 6px;padding:18px 16px;border-radius:12px;background:rgba(10,13,20,.30);
+    border:1px solid rgba(255,255,255,.08);color:rgba(236,241,247,.75)}
+</style>
+</head>
+<body>
+  <div id="hd"><span id="dot" class="off"></span><span id="ttl">AI 操作监视器</span><span id="sub">连接中…</span></div>
+  <div id="list"><div id="empty">等待事件 —— 我下一次调用工具（改文件 / 跑命令 / 操作软件）就会出现在这里。</div></div>
+  <script>
+    // 数据源：ccgadesktop 原生 SSE（/tool-events，毫秒级、带结果）
+    // 复审修正：去掉 Claude Code 钩子的 JSONP 兜底（钩子已停用；本页改由 127.0.0.1 本地服务以 http 提供，
+    //   ccgadesktop 事件流只对本机 http 页放行跨域 —— 任何外部网站都读不到你的操作记录）
+    const q = new URLSearchParams(location.search);
+    const API_PORT = q.get('api') || '3000';
+    const items = [];            // 最新在前
+    const MAX = 200;
+    let sseOk = false;
+    const list = document.getElementById('list');
+    const sub = document.getElementById('sub');
+    const dot = document.getElementById('dot');
+
+    function push(ev) {
+      if (!ev) return;
+      // 去重：同 id + phase 只记一次（断线重连时服务端会补发最近 50 条）
+      const key = (ev.id || '') + '|' + ev.phase + '|' + (ev.ts || '');
+      if (items.some(x => x.__k === key)) return;
+      ev.__k = key;
+      // end 事件尽量合并到对应的 start 条目
+      if (ev.phase === 'end') {
+        const s = items.find(x => x.id && x.id === ev.id && x.phase === 'start');
+        if (s) { s.ok = ev.ok; s.result = ev.result; s.ended = true; render(); return; }
+      }
+      items.unshift(ev);
+      if (items.length > MAX) items.pop();
+      render();
+    }
+
+    function renderStatus() {
+      dot.className = sseOk ? '' : 'err';
+      sub.textContent = (sseOk ? '原生事件流已连接' : '未连接（ccgadesktop 服务重启中？会自动重连）') +
+        (items.length ? ' · 共 ' + items.length + ' 条' : '');
+    }
+
+    function render() {
+      renderStatus();
+      if (!items.length) return;
+      list.innerHTML = '';
+      for (const a of items) {
+        const el = document.createElement('div');
+        el.className = 'it' + (a.phase === 'start' && !a.ended ? ' run' : (a.ok === false ? ' fail' : ''));
+        if (a.id) el.dataset.id = a.id;
+        const tm = document.createElement('span'); tm.className = 'tm';
+        tm.textContent = a.ts ? new Date(a.ts).toTimeString().slice(0, 8) : (a.t || '');
+        const tl = document.createElement('span'); tl.className = 'tl ' + (a.tool || '');
+        if (/^[a-z0-9-]+:/i.test(a.label || '')) tl.dataset.mcp = '1';
+        tl.textContent = a.label || a.tool || '?';
+        const running = a.phase === 'start' && !a.ended, failed = a.ok === false;
+        const dt = document.createElement('span'); dt.className = 'dt'; dt.textContent = a.detail || ''; dt.title = a.detail || '';
+        el.appendChild(tm); el.appendChild(tl);
+        // 完成是常态，不再逐条写“完成”；只标运行中和失败
+        if (running || failed) { const st = document.createElement('span'); st.className = 'st ' + (failed ? 'fail' : 'run'); st.textContent = failed ? '失败' : '执行中'; el.appendChild(st); }
+        el.appendChild(dt);
+        if (a.sessionTitle) { const se = document.createElement('span'); se.className = 'se'; se.textContent = a.sessionTitle; se.title = a.sessionTitle; el.appendChild(se); }
+        if (a.result) {
+          const rs = document.createElement('span'); rs.className = 'rs'; rs.textContent = a.result; el.appendChild(rs);
+          el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-expanded', String(!!a.__open));
+          if (a.__open) el.classList.add('open');
+          const toggle = () => { a.__open = !a.__open; el.classList.toggle('open', a.__open); el.setAttribute('aria-expanded', String(a.__open)); };
+          el.addEventListener('click', e => { if (!e.target.closest('.rs')) toggle(); });
+          el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        }
+        list.appendChild(el);
+      }
+    }
+
+    // 原生 SSE（EventSource 断线会自动重连）
+    try {
+      const es = new EventSource('http://127.0.0.1:' + API_PORT + '/tool-events');
+      es.onopen = () => { sseOk = true; render(); };
+      es.onmessage = (e) => { try { push(JSON.parse(e.data)); } catch { /* ignore */ } };
+      es.onerror = () => { sseOk = false; render(); };
+    } catch { /* ignore */ }
+  </script>
+</body>
+</html>

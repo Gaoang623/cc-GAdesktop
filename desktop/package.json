@@ -1,0 +1,25 @@
+{
+  "name": "cc-gadesktop",
+  "productName": "cc-GAdesktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "cc-GAdesktop — Electron desktop shell for the Claude Code Web UI",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:log": "electron . --enable-logging",
+    "cdp:smoke": "node scripts/cdp-smoke.mjs",
+    "mcp:smoke": "node scripts/mcp-smoke.mjs",
+    "mcp:on": "node scripts/enable-cdp-mcp.mjs --apply",
+    "mcp:off": "node scripts/enable-cdp-mcp.mjs --disable --apply"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "44.4.3"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "author": "Ang_Gao",
+  "license": "MIT"
+}

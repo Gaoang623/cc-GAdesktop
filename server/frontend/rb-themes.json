@@ -1,0 +1,69 @@
+{
+  "active": "100ly",
+  "themes": [
+    {
+      "id": "100ly",
+      "name": "100\u5149\u5E74",
+      "mode": "dark",
+      "primary": "#8fc7ff",
+      "accent": "#cceeff",
+      "image": "rb-theme-100ly.webp",
+      "imageOpacity": 0.92,
+      "overlayOpacity": 0.12,
+      "panelOpacity": 0.8,
+      "panelBlur": 1,
+      "claudeBubbleOpacity": 0.7,
+      "userBubbleOpacity": 0.7,
+      "bubbleColor": "#000000",
+      "Display": "100\u5149\u5E74  \u00B7  \u6DF1\u8272"
+    },
+    {
+      "id": "xianjian",
+      "name": "\u4ED9\u5251\u95EE\u60C5",
+      "mode": "dark",
+      "primary": "#34b7f9",
+      "accent": "#66f5ff",
+      "image": "rb-theme-xianjian.webp",
+      "imageOpacity": 1,
+      "overlayOpacity": 0.05,
+      "panelOpacity": 0.55,
+      "panelBlur": 12,
+      "claudeBubbleOpacity": 0.65,
+      "userBubbleOpacity": 0.67,
+      "bubbleColor": "#000000",
+      "Display": "\u4ED9\u5251\u95EE\u60C5  \u00B7  \u6DF1\u8272"
+    },
+    {
+      "id": "xueling",
+      "name": "\u96EA\u5CAD\u9759\u5883",
+      "mode": "dark",
+      "primary": "#5e70b0",
+      "accent": "#8fa0d4",
+      "image": "rb-theme-xueling.webp",
+      "imageOpacity": 0.9,
+      "overlayOpacity": 0.24,
+      "panelOpacity": 0.45,
+      "panelBlur": 20,
+      "claudeBubbleOpacity": 0.65,
+      "userBubbleOpacity": 0.65,
+      "bubbleColor": "#000000",
+      "Display": "\u96EA\u5CAD\u9759\u5883  \u00B7  \u6DF1\u8272"
+    },
+    {
+      "id": "diaoyu",
+      "name": "\u95F2\u6765\u5782\u9493",
+      "mode": "light",
+      "primary": "#748c8a",
+      "accent": "#a0b2ae",
+      "image": "rb-theme-diaoyu.webp",
+      "imageOpacity": 0.98,
+      "overlayOpacity": 0.03,
+      "panelOpacity": 0.72,
+      "panelBlur": 0,
+      "claudeBubbleOpacity": 0.72,
+      "userBubbleOpacity": 0.72,
+      "bubbleColor": "#FFFFFF",
+      "Display": "\u95F2\u6765\u5782\u9493  \u00B7  \u6D45\u8272"
+    }
+  ]
+}

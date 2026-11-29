@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.log
+# 本地备份/运行产物/诊断文件
+_backup-*/
+.live-frames/
+/.*.png
+/.*.txt
+/_run.*
+/.run.*
+/live-demo.txt
+src/panel/action-log.*
+scripts/__pycache__/
+
+# 临时测试产物
+.tmp-tests/

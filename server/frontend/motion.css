@@ -1,0 +1,251 @@
+/* 动效（2026-11-05）：弹性、从模糊到清晰、依次出现、跟手。
+   只管「怎么动」，颜色和透明度都沿用主题变量，壁纸不动。
+   系统开了「减少动画」时，style.css 里的全局规则把所有动画和过渡压到 0.01ms；
+   会额外生成元素的效果（飞字、影子、滚动数字、倾斜、波纹、文字淡入）由 motion.js 直接跳过。 */
+:root {
+  --wb-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --wb-spring-soft: cubic-bezier(.34, 1.28, .64, 1);
+  --wb-out: cubic-bezier(.22, 1, .36, 1);
+  --wb-glow: color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+/* ── 01 导轨：发光指示块弹着滑到打开的面板对应的按钮；按钮悬停浮起 ── */
+@media (min-width: 761px) { #rail { position: relative; } }
+.wb-rail-ind {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-m);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 34%, transparent), 0 0 18px var(--wb-glow);
+  opacity: 0;
+  transform: translate(var(--wb-x, 8px), var(--wb-y, 0px)) scale(.55);
+  transition: transform .5s var(--wb-spring), opacity .2s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+.wb-rail-ind[data-on="true"] { opacity: 1; transform: translate(var(--wb-x, 8px), var(--wb-y, 0px)) scale(1); }
+.wb-rail-ind.wb-jump { transition: opacity .2s ease, transform 0s; }
+@media (max-width: 760px) { .wb-rail-ind { display: none; } }
+#rail button { z-index: 1; transition: transform .32s var(--wb-spring), color .2s ease, background .2s ease; }
+#rail button:hover { transform: translateY(-2px) scale(1.07); }
+#rail button:active { transform: scale(.94); }
+#rail button[aria-expanded="true"] { background: transparent; }
+
+/* ── 02 会话抽屉：弹出、会话依次滑入、悬停高亮跟手 ── */
+#sidebar { transition: transform .5s var(--wb-spring-soft), visibility 0s linear .5s; }
+body.sidebar-open #sidebar { transition: transform .5s var(--wb-spring-soft); }
+#sidebar.wb-drawer-enter .session-item {
+  animation: wbRowIn .42s var(--wb-out) backwards;
+  animation-delay: calc(80ms + var(--wb-i, 0) * 32ms);
+}
+@keyframes wbRowIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+#session-list { position: relative; isolation: isolate; }
+.wb-session-hl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  border-radius: var(--r-s, 8px);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 24%, transparent);
+  opacity: 0;
+  transform: translate(var(--wb-x, 0px), var(--wb-y, 0px));
+  transition: transform .32s var(--wb-spring), width .25s var(--wb-out), height .25s var(--wb-out), opacity .18s ease;
+  pointer-events: none;
+}
+.wb-session-hl[data-on="true"] { opacity: 1; }
+.wb-session-hl.wb-jump { transition: opacity .18s ease; }
+#session-list.wb-hl-on .session-item:hover:not(.active) { background: transparent; }
+
+/* ── 03 发送：按钮波纹 + 文字飞成气泡（飞的那段由 motion.js 用 Web Animations 做） ── */
+#btn-send, #btn-steer { position: relative; overflow: hidden; }
+.wb-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .5);
+  transform: scale(0);
+  animation: wbRipple .55s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes wbRipple { to { transform: scale(2.6); opacity: 0; } }
+.wb-fly {
+  position: fixed;
+  z-index: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* ── 04 回复：气泡从模糊里「凝结」出来；流式文字新到的一段从轻微模糊淡入 ── */
+/* 气泡外框不位移、不缩放：同一轮的几段拼成一个气泡，框一动就会裂开缝。只让里面的内容升上来。
+   Claude 的消息统一只淡入（用户消息保留原来的上浮）；过程摘要每次重排都会重建，只在第一次出现时淡入。 */
+#messages .message.claude { animation-name: wbFadeIn; }
+#messages .message.claude.process-summary { animation: none; }
+#messages .message.claude.process-summary.wb-ps-new { animation: wbFadeIn .3s ease-out; }
+#messages .message.claude.wb-enter { animation: wbCondense .55s var(--wb-out) both; }
+#messages .message.claude.wb-enter > :not(.tool-progress) { animation: wbRiseIn .55s var(--wb-out) both; }
+#messages .message.claude.wb-settled { animation: none; }
+@keyframes wbCondense { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+@keyframes wbRiseIn { from { transform: translateY(8px); } to { transform: none; } }
+.wb-chunk { animation: wbChunk .42s var(--wb-out) both; }
+@keyframes wbChunk { from { opacity: .12; filter: blur(2.5px); } to { opacity: 1; filter: none; } }
+.stream-text::after { box-shadow: 0 0 8px var(--wb-glow); border-radius: 1px; }
+
+/* ── 05 思考中：一道亮带扫过「思考中」几个字。
+   用遮罩做：字平时 70% 不透明，亮带经过的地方 100%。文字颜色本身不变，背景也不画渐变，
+   对比度检查照常读得到（70% 时深浅主题都在 4.5 以上）。 */
+#thinking-indicator .thinking-label {
+  -webkit-mask-image: linear-gradient(100deg, rgba(0,0,0,.7) 36%, #000 50%, rgba(0,0,0,.7) 64%);
+  mask-image: linear-gradient(100deg, rgba(0,0,0,.7) 36%, #000 50%, rgba(0,0,0,.7) 64%);
+  -webkit-mask-size: 260% 100%;
+  mask-size: 260% 100%;
+  -webkit-mask-position: 120% 0;
+  mask-position: 120% 0;
+  animation: wbShimmer 2.2s linear infinite;
+}
+@keyframes wbShimmer {
+  from { -webkit-mask-position: 120% 0; mask-position: 120% 0; }
+  to { -webkit-mask-position: -120% 0; mask-position: -120% 0; }
+}
+
+/* ── 06 工具：对勾一笔画出、完成那行闪一下、展开的行依次浮现、计数变化时轻跳 ── */
+.tool-check svg.wb-draw :is(polyline, path, line, circle) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: wbDraw .38s var(--wb-out) .05s forwards;
+}
+@keyframes wbDraw { to { stroke-dashoffset: 0; } }
+.tool-progress.wb-done-flash { animation: wbDoneFlash .9s ease-out; }
+@keyframes wbDoneFlash { from { background-color: color-mix(in srgb, var(--success, #2bb673) 22%, transparent); } }
+#messages .message.claude.wb-reveal {
+  animation: wbFadeIn .36s var(--wb-out) backwards;
+  animation-delay: calc(var(--wb-i, 0) * 40ms);
+}
+#messages .message.claude.wb-reveal > * {
+  animation: wbReveal .36s var(--wb-out) backwards;
+  animation-delay: calc(var(--wb-i, 0) * 40ms);
+}
+@keyframes wbFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wbReveal { from { transform: translateY(-6px); } to { transform: none; } }
+#messages .ps-chevron { transition: transform .35s var(--wb-spring); }
+#messages .ps-text.wb-ps-bump { display: inline-block; animation: wbBump .45s var(--wb-spring); }
+@keyframes wbBump { from { opacity: .3; transform: translateY(60%); } to { opacity: 1; transform: none; } }
+
+/* ── 07 输入框：Claude 工作时边框有一道光绕圈 ── */
+@property --wb-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+#input-wrapper { position: relative; }
+#input-wrapper.busy::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--wb-angle),
+    transparent 0 58%,
+    color-mix(in srgb, var(--primary) 80%, transparent) 74%,
+    color-mix(in srgb, var(--primary) 30%, #fff) 80%,
+    color-mix(in srgb, var(--primary) 80%, transparent) 86%,
+    transparent 98%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: wbRingSpin 3.2s linear infinite;
+  pointer-events: none;
+}
+@keyframes wbRingSpin { to { --wb-angle: 360deg; } }
+
+/* ── 08 Ctrl+K：背景渐渐虚化、面板弹下来、结果一条条出现 ── */
+#quick-switch:not([hidden]) { backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+#quick-switch.wb-opening { animation: wbQsBack .32s ease-out both; }
+@keyframes wbQsBack {
+  from { background-color: rgba(8, 11, 18, 0); backdrop-filter: blur(0); }
+  to { background-color: rgba(8, 11, 18, .28); backdrop-filter: blur(5px); }
+}
+#quick-switch.wb-opening .qs-panel { animation: wbQsIn .44s var(--wb-spring) both; }
+@keyframes wbQsIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+#quick-switch.wb-stagger .qs-item { animation: wbRowIn .3s var(--wb-out) backwards; }
+#quick-switch.wb-stagger .qs-item:nth-child(2) { animation-delay: 40ms; }
+#quick-switch.wb-stagger .qs-item:nth-child(3) { animation-delay: 75ms; }
+#quick-switch.wb-stagger .qs-item:nth-child(4) { animation-delay: 110ms; }
+#quick-switch.wb-stagger .qs-item:nth-child(5) { animation-delay: 140ms; }
+#quick-switch.wb-stagger .qs-item:nth-child(n+6) { animation-delay: 165ms; }
+
+/* ── 09 开始页：卡片依次弹着升起；悬停时朝鼠标倾斜，表面一道反光跟着走 ── */
+#main.show-start .start-can-item,
+#main.show-start .start-recent-item {
+  animation: wbCardIn .6s var(--wb-spring) backwards;
+  animation-delay: calc(90ms + var(--wb-i, 0) * 65ms);
+}
+#main.show-start .start-recent-item { animation-name: wbRowIn; animation-duration: .45s; }
+.start-can li:nth-child(2) .start-can-item, .start-recent li:nth-child(2) .start-recent-item { --wb-i: 1; }
+.start-can li:nth-child(3) .start-can-item, .start-recent li:nth-child(3) .start-recent-item { --wb-i: 2; }
+.start-can li:nth-child(4) .start-can-item, .start-recent li:nth-child(4) .start-recent-item { --wb-i: 3; }
+.start-can li:nth-child(5) .start-can-item, .start-recent li:nth-child(5) .start-recent-item { --wb-i: 4; }
+.start-can li:nth-child(n+6) .start-can-item, .start-recent li:nth-child(n+6) .start-recent-item { --wb-i: 5; }
+@keyframes wbCardIn { from { opacity: 0; transform: translateY(20px) scale(.95); } to { opacity: 1; transform: none; } }
+.start-can-item { position: relative; overflow: hidden; transition: transform .25s var(--wb-out), box-shadow .25s ease; }
+.start-can-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(180px circle at var(--wb-gx, 50%) var(--wb-gy, 50%), rgba(255, 255, 255, .14), transparent 62%);
+  opacity: 0;
+  transition: opacity .25s ease;
+  pointer-events: none;
+}
+.start-can-item.wb-tilt::after { opacity: 1; }
+.start-can-item.wb-tilt { box-shadow: 0 14px 32px rgba(0, 0, 0, .28); }
+
+/* ── 10 费用数字：每一位像计数器一样滚到新值（数字画在伪元素里，textContent 只有真实文字） ── */
+.wb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wb-roll { display: inline-flex; align-items: flex-start; font-variant-numeric: tabular-nums; line-height: 1.2em; }
+.wb-roll-d { display: inline-block; height: 1.2em; overflow: hidden; }
+.wb-roll-d::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  display: block;
+  white-space: pre;
+  line-height: 1.2em;
+  transform: translateY(calc(var(--d, 0) * -1.2em));
+  transition: transform .7s var(--wb-spring);
+}
+.wb-roll-c::before { content: attr(data-c); white-space: pre; }
+
+/* ── 11 切换会话：新内容从右边滑进来（旧内容的影子由 motion.js 往左淡出） ── */
+.wb-ghost { position: fixed; z-index: 50; overflow: hidden; pointer-events: none; }
+.wb-ghost > * { box-sizing: border-box; }
+#messages.wb-switch-in > .message.wb-sw {
+  animation: wbSwIn .45s var(--wb-out) backwards;
+  animation-delay: calc(var(--wb-i, 0) * 18ms);
+}
+@keyframes wbSwIn { from { opacity: 0; transform: translateX(28px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* ── 12 权限请求：从底部弹上来、周围变暗、「允许」按钮呼吸 ── */
+#permission-dialog[style*="block"] .perm-card {
+  position: relative;
+  transform-origin: bottom center;
+  animation: wbPermUp .55s var(--wb-spring) both;
+}
+@keyframes wbPermUp { from { opacity: 0; transform: translateY(40px) scale(.97); } to { opacity: 1; transform: none; } }
+/* 变暗：盖在对话区上的一层（motion.js 量好位置）。不用卡片的超大阴影，那会被外层裁成一圈黑框。 */
+.wb-dim { position: fixed; z-index: 40; background: rgba(0, 0, 0, .3); opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+.wb-dim[data-on="true"] { opacity: 1; }
+/* 暗层盖住整个内容列；输入区（权限卡片在里面）浮在暗层上面，只有它亮着 */
+body.wb-perm-on #input-area { z-index: 41; }
+#permission-dialog[style*="block"] .perm-option[data-action="allow"] { animation: wbNudge 1.8s .8s ease-in-out infinite; }
+@keyframes wbNudge {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 26%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #input-wrapper.busy::before { display: none; }
+  #thinking-indicator .thinking-label { animation: none; -webkit-mask-image: none; mask-image: none; }
+  #rail button:hover, #rail button:active { transform: none; }
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN" data-ccgadesktop-panel="1">
+<head>
+<meta charset="utf-8">
+<title>cc-GAdesktop 浏览面板</title>
+<style>
+  /* 透明玻璃风格（2026-09-23）：背景透出 ccgadesktop 壁纸 */
+  :root { color-scheme: dark; }
+  html, body { height: 100%; background: transparent; }
+  body { margin: 0; display: flex; align-items: center; justify-content: center;
+         color: rgba(236,241,247,.82); text-shadow: 0 1px 3px rgba(0,0,0,.55);
+         font: 14px/1.8 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
+  .card { max-width: 460px; margin: 24px; padding: 28px 32px; border-radius: 18px;
+          background: rgba(12,16,24,.34); border: 1px solid rgba(255,255,255,.14);
+          box-shadow: 0 16px 48px rgba(0,0,0,.22); }
+  h1 { margin: 0 0 10px; font-size: 17px; color: #fff; letter-spacing: .5px; }
+  p  { margin: 10px 0; }
+  a  { color: #bfe0ff; text-decoration: none; margin-right: 10px; padding: 3px 10px; border-radius: 8px;
+       background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+  a:hover { background: rgba(255,255,255,.16); }
+  .hint { color: rgba(236,241,247,.66); font-size: 12.5px; }
+  ul { margin: 8px 0 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>cc-GAdesktop 浏览面板</h1>
+    <p>这里会实时显示 AI 的操作：</p>
+    <ul class="hint">
+      <li>打开网页 → 显示网页本身</li>
+      <li>操作 Blender → Blender 实时画面</li>
+      <li>改文件、跑命令 → AI 操作监视器</li>
+    </ul>
+    <p class="hint" style="margin-top:16px">快速链接：<a href="https://github.com">GitHub</a><a href="https://www.bing.com">Bing</a></p>
+  </div>
+</body>
+</html>

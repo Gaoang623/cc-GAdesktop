@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cc-GAdesktop</title>
+  <link rel="stylesheet" href="style.css?v=20260924-queue4">
+  <link rel="stylesheet" href="vendor/hljs-github-dark.css?v=20260813-svg">
+  <link rel="stylesheet" href="reactbits-theme.css?v=20260816-rb12">
+  <link rel="stylesheet" href="rail-ui.css?v=20261101">
+  <link rel="stylesheet" href="motion.css?v=20261105">
+</head>
+<body>
+  <div id="quick-switch" hidden role="dialog" aria-modal="true" aria-label="快速切换会话">
+    <div class="qs-panel">
+      <input id="qs-input" type="text" placeholder="搜索会话，或新建对话" autocomplete="off" spellcheck="false" aria-controls="qs-list" aria-autocomplete="list">
+      <ul id="qs-list" role="listbox" aria-label="会话"></ul>
+      <div class="qs-foot"><kbd>↑</kbd><kbd>↓</kbd> 选择<span></span><kbd>Enter</kbd> 打开<span></span><kbd>Esc</kbd> 关闭</div>
+    </div>
+  </div>
+  <div id="reconnect-banner" role="status" aria-live="polite">连接中，正在重连…</div>
+  <div id="app">
+    <nav id="rail" aria-label="主导航">
+      <div class="rail-group">
+        <button id="btn-new-session" type="button" title="新建会话" aria-label="新建会话"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span> 新建会话</button>
+        <button id="btn-rail-sessions" type="button" title="会话列表" aria-label="会话列表" aria-expanded="false" aria-controls="sidebar"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+        <button id="btn-rail-search" type="button" title="搜索会话" aria-label="搜索会话"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      </div>
+      <div class="rail-group" id="rail-bottom">
+        <button id="btn-theme-color" class="topbar-theme-btn" title="主题颜色" aria-label="主题颜色"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/><circle cx="7.5" cy="11.5" r=".5"/><circle cx="10.5" cy="7.5" r=".5"/><circle cx="15" cy="7.5" r=".5"/><circle cx="17.5" cy="11" r=".5"/></svg></button>
+      </div>
+    </nav>
+
+    <!-- Left sidebar -->
+    <aside id="sidebar">
+      <div id="sidebar-header">
+        <strong class="drawer-title">会话</strong>
+        <div class="sidebar-actions">
+          <button id="btn-new-directory" class="btn-icon-only" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg></button>
+          <button id="btn-refresh" class="btn-icon-only" title="刷新会话列表" aria-label="刷新会话列表"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+        </div>
+        <label class="session-search" for="session-search-input">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input id="session-search-input" type="search" placeholder="搜索会话" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+      </div>
+      <nav id="session-list">
+        <div class="spinner" id="session-list-spinner"></div>
+        <div id="session-list-empty" class="muted" style="display:none">暂无会话</div>
+      </nav>
+      <div id="connection-status" class="status-connected">已连接<span id="sidebar-session-id"></span></div>
+    </aside>
+
+    <!-- Resize handle -->
+    <div id="resize-handle"></div>
+
+    <!-- Main area -->
+    <main id="main">
+      <header id="topbar">
+        <button id="btn-sidebar-toggle" class="btn-icon-only" title="切换侧栏" aria-label="切换侧栏"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <div class="topbar-title">
+          <span id="topbar-session-title">新对话</span>
+          <small id="topbar-project-path">尚未选择工作区</small>
+        </div>
+        <div class="topbar-actions">
+          <span class="topbar-status"><i></i> 已连接</span>
+          <button id="topbar-cost" type="button" title="查看用量" aria-expanded="false" aria-controls="topbar-usage" hidden></button>
+          <span id="topbar-usage" class="topbar-usage" title="本次会话 token 用量"></span>
+          <button id="btn-topbar-more" class="topbar-theme-btn" type="button" title="更多" aria-label="更多" aria-haspopup="menu" aria-expanded="false" aria-controls="topbar-more-menu"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+          <div id="topbar-more-menu" role="menu" hidden>
+            <button id="btn-theme-toggle" class="more-item" role="menuitem" type="button" data-label="切换深浅色" title="切换主题" aria-label="切换主题"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+            <button id="btn-export" class="more-item" role="menuitem" type="button" data-label="导出为 Markdown" title="导出会话为 Markdown" aria-label="导出会话为 Markdown"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+          </div>
+        </div>
+        <div id="theme-color-panel" class="theme-color-panel">
+          <div class="theme-color-head">主题颜色</div>
+          <div id="theme-color-presets" class="theme-color-presets"></div>
+          <div class="theme-color-custom">
+            <label class="color-field"><span>主色</span><input type="color" id="color-primary" value="#5b6cff"></label>
+            <label class="color-field"><span>辅色</span><input type="color" id="color-accent" value="#8b5cf6"></label>
+          </div>
+          <button id="theme-color-reset" class="theme-color-reset" type="button">恢复默认配色</button>
+        </div>
+      </header>
+      <!-- Empty state -->
+      <div id="empty-state">
+        <div class="start-sheet">
+          <div class="start-head">
+            <h2>今天想做点什么？</h2>
+            <button id="start-new" class="start-primary" type="button">新建对话</button>
+          </div>
+          <div class="start-dir">
+            <span class="start-dir-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+            <span id="start-dir-path"></span>
+            <button id="start-dir-change" class="start-link" type="button">更换</button>
+          </div>
+          <div class="start-cols">
+            <section id="start-can-section">
+              <h3>Claude Code 可以帮你</h3>
+              <ul class="start-can">
+            <li><button class="start-can-item" type="button" data-prompt="帮我看看这个项目，我想改的是：">
+              <span class="start-can-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/></svg></span>
+              <span class="start-can-text"><strong>改代码</strong><small>读懂项目，修问题、加功能，再跑测试确认</small></span>
+            </button></li>
+            <li><button class="start-can-item" type="button" data-prompt="这个报错帮我查原因并修好：">
+              <span class="start-can-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17.5h.01"/></svg></span>
+              <span class="start-can-text"><strong>查报错</strong><small>把报错贴过来，定位原因并修好</small></span>
+            </button></li>
+            <li><button class="start-can-item" type="button" data-prompt="帮我处理这个文件：">
+              <span class="start-can-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg></span>
+              <span class="start-can-text"><strong>处理文件</strong><small>读写 PPT、Word、Excel 和 PDF</small></span>
+            </button></li>
+            <li><button class="start-can-item" type="button" data-prompt="帮我查一下：">
+              <span class="start-can-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+              <span class="start-can-text"><strong>查资料</strong><small>上网搜索，整理成能直接用的结论</small></span>
+            </button></li>
+            <li><button class="start-can-item" type="button" data-prompt="帮我打开并操作：">
+              <span class="start-can-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+              <span class="start-can-text"><strong>操作软件</strong><small>控制浏览器和桌面程序，右边实时看过程</small></span>
+            </button></li>
+              </ul>
+            </section>
+            <section id="start-recent-section">
+              <div class="start-section-head">
+                <h3>继续最近的对话</h3>
+                <button id="start-recent-all" class="start-link" type="button">全部</button>
+              </div>
+              <ul id="start-recent-list" class="start-recent"></ul>
+            </section>
+          </div>
+          <p class="start-tip">任务跑着时可以切到别的对话，它会继续运行，最多同时跑 3 个。</p>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div id="messages" style="display:none"></div>
+      <button id="btn-scroll-bottom" title="回到底部" aria-label="回到底部">
+        <span aria-hidden="true"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg></span>
+        <i></i>
+      </button>
+
+      <!-- Input area -->
+      <div id="input-area" style="display:none">
+        <!-- Permission dialog -->
+        <div id="permission-dialog" style="display:none">
+          <div class="perm-card">
+            <div class="perm-header">
+              <span class="perm-icon" id="perm-icon"></span>
+              <span id="perm-title"></span>
+            </div>
+            <div id="perm-body"></div>
+            <div class="perm-options" id="perm-options">
+              <div class="perm-option" data-action="allow">
+                <span class="perm-option-marker">❯</span> 允许
+              </div>
+              <div class="perm-option" data-action="persist">
+                <span class="perm-option-marker"> </span> 允许，不再询问 <code id="perm-tool-label"></code>
+              </div>
+              <div class="perm-option" data-action="deny">
+                <span class="perm-option-marker"> </span> 拒绝
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Commands dropdown -->
+        <div id="cmds-dropdown" style="display:none">
+          <div id="cmds-empty">暂无可用命令</div>
+          <div id="cmds-list"></div>
+        </div>
+
+        <!-- Skills dropdown -->
+        <div id="skills-dropdown" style="display:none">
+          <div class="dropdown-search">
+            <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="skills-search-input" type="text" placeholder="搜索 Skill..." autocomplete="off">
+          </div>
+          <div id="skills-empty">发送一条消息后可查看可用 Skill</div>
+          <div id="skills-list"></div>
+        </div>
+
+        <!-- MCP dropdown -->
+        <div id="mcp-dropdown" style="display:none">
+          <div id="mcp-empty">发送一条消息后可查看 MCP 服务器</div>
+          <div id="mcp-list"></div>
+        </div>
+
+        <!-- Model dropdown -->
+        <div id="model-dropdown" style="display:none">
+          <div id="model-empty">暂无可用模型</div>
+          <div id="model-list"></div>
+        </div>
+
+        <!-- Effort dropdown -->
+        <div id="effort-dropdown" style="display:none">
+          <div id="effort-empty">当前模型不支持思考程度</div>
+          <div id="effort-list"></div>
+        </div>
+
+        <!-- Permission mode dropdown -->
+        <div id="perm-mode-dropdown" style="display:none">
+          <div id="perm-mode-list"></div>
+        </div>
+
+        <!-- More commands dropdown -->
+        <div id="more-dropdown" style="display:none">
+          <div class="model-item" data-cmd="/memory">Memory 记忆</div>
+          <div class="model-item" data-cmd="/config">Config 配置</div>
+          <div class="model-item" data-cmd="/doctor">Doctor 诊断</div>
+          <div class="model-item" data-cmd="/login">Login 登录</div>
+          <div class="model-item" data-cmd="/init">Init 初始化</div>
+        </div>
+
+        <!-- Background task status -->
+        <div id="task-status" style="display:none"></div>
+
+        <!-- Input row -->
+        <div id="input-wrapper">
+          <div id="skill-chips"></div>
+          <div id="image-chips"></div>
+          <textarea id="user-input" rows="1" placeholder="发送消息给 Claude Code" autocomplete="off"></textarea>
+          <button id="btn-send" title="发送" aria-label="发送"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+          <button id="btn-steer" type="button" title="插话：不打断，AI 做完当前这一步就会看到（Ctrl+Enter）" aria-label="插话" style="display:none">插话</button>
+          <button id="btn-interrupt" title="中断" aria-label="中断" style="display:none"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+          <div id="composer-toolbar">
+            <div class="composer-tools">
+              <button id="btn-pick-dir" class="composer-tool" title="选择工作目录" aria-label="选择工作目录"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></button>
+              <span class="toolbar-divider"></span>
+              <button id="btn-cmds" class="composer-tool" title="内置命令"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> <span>命令</span></button>
+              <button id="btn-skills" class="composer-tool" title="Skills"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg> <span>Skills</span></button>
+              <button id="btn-mcp" class="composer-tool" title="MCP"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg> <span>MCP</span></button>
+            </div>
+            <div class="composer-context">
+              <span id="cwd-name" class="workspace-label"></span>
+              <button id="btn-perm" class="model-trigger" title="权限模式"><span id="perm-label">权限</span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+              <button id="btn-effort" class="model-trigger" title="思考程度"><span id="effort-label">思考</span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+              <button id="btn-model" class="model-trigger" title="模型"><span id="model-label">模型</span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+              <button id="btn-more" class="model-trigger" title="更多命令"><span id="more-label">更多</span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+            </div>
+          </div>
+          <span id="cwd-full" class="visually-hidden"><span class="path-bubble"></span></span>
+        </div>
+      </div>
+
+      <!-- New directory dialog -->
+      <div id="new-dir-dialog" class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-head">新建目录</div>
+          <div class="modal-body">
+            <label class="modal-field"><span>父目录</span><input id="new-dir-parent" type="text" placeholder="例如 D:\projects\my-app" autocomplete="off" spellcheck="false"></label>
+            <label class="modal-field"><span>目录名</span><input id="new-dir-name" type="text" placeholder="例如 my-project" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="modal-actions">
+            <button id="new-dir-cancel" class="modal-btn" type="button">取消</button>
+            <button id="new-dir-create" class="modal-btn primary" type="button">创建并进入</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="vendor/highlight.min.js?v=20260813-svg"></script>
+  <script src="vendor/mermaid.min.js?v=20260813-mmd"></script>
+  <script src="app.js?v=20260924-queue4"></script>
+  <script src="motion.js?v=20261105"></script>
+  <script src="reactbits-theme.js?v=20260816-rb13" defer></script>
+</body>
+</html>
+
+<!-- FORK-MARKER-20260923: 本行仅存在于 fork，用于验证服务是否从 fork 启动 -->

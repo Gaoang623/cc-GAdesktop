@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文件预览</title>
+<style>
+  :root {
+    --bg: rgba(12, 16, 24, .62);
+    --line: rgba(255, 255, 255, .14);
+    --text: rgba(240, 244, 250, .92);
+    --muted: rgba(240, 244, 250, .58);
+    --accent: #f2b45e;
+    --danger: #ff7a7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column;
+    color: var(--text);
+    font: 13px/1.5 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  }
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+    flex: 0 0 auto;
+  }
+  .name {
+    min-width: 0; flex: 1;
+    font-weight: 600; font-size: 13px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .meta { color: var(--muted); font-size: 11px; white-space: nowrap; flex: 0 0 auto; }
+  .actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  button, .btn {
+    appearance: none; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .06);
+    color: var(--text);
+    border-radius: 8px; padding: 5px 10px;
+    font: inherit; font-size: 12px; cursor: pointer;
+    text-decoration: none; white-space: nowrap;
+  }
+  button:hover, .btn:hover { background: rgba(255, 255, 255, .14); }
+  button:active, .btn:active { transform: translateY(1px); }
+  button.icon { width: 30px; padding: 5px 0; text-align: center; }
+  main {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; align-items: stretch; justify-content: stretch;
+    padding: 12px;
+  }
+  .stage {
+    position: relative; flex: 1 1 auto; min-width: 0; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background-color: rgba(8, 11, 17, .28);
+    background-image:
+      linear-gradient(45deg, rgba(255,255,255,.055) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255,255,255,.055) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255,255,255,.055) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255,255,255,.055) 75%);
+    background-size: 22px 22px;
+    background-position: 0 0, 0 11px, 11px -11px, -11px 0;
+    cursor: grab;
+    touch-action: none;
+  }
+  .stage.dragging { cursor: grabbing; }
+  .stage img {
+    position: absolute; left: 0; top: 0;
+    max-width: none; max-height: none;
+    transform-origin: 0 0;
+    user-select: none; -webkit-user-drag: none;
+    will-change: transform;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
+    border-radius: 4px;
+  }
+  .stage video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000; }
+  .card {
+    width: min(520px, 92%); margin: auto;
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+    text-align: center;
+  }
+  .card .big { font-size: 40px; line-height: 1; margin-bottom: 10px; }
+  .card h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .card p { margin: 0 0 16px; color: var(--muted); font-size: 12px; word-break: break-all; }
+  .card .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    padding: 8px 14px; border-radius: 10px;
+    background: rgba(12, 16, 24, .9); border: 1px solid var(--line);
+    color: var(--text); font-size: 12px;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease;
+    max-width: 80vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; }
+  .error { color: var(--danger); }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap; }
+    .meta { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="name" id="fileName">加载中…</div>
+  <div class="meta" id="fileMeta"></div>
+  <div class="actions" id="actions"></div>
+</header>
+<main><div class="stage" id="stage" hidden></div></main>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const filePath = params.get('path') || '';
+  const fileName = filePath.split(/[\\/]/).pop() || '文件';
+  const ext = (fileName.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+  const fileUrl = '/panel/file?path=' + encodeURIComponent(filePath);
+
+  const stage = document.getElementById('stage');
+  const nameEl = document.getElementById('fileName');
+  const metaEl = document.getElementById('fileMeta');
+  const actionsEl = document.getElementById('actions');
+  const toastEl = document.getElementById('toast');
+
+  document.title = fileName;
+  nameEl.textContent = fileName;
+  nameEl.title = filePath;
+
+  const isImage = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg'].includes(ext);
+  const isVideo = ['.mp4', '.webm'].includes(ext);
+  const isPdf = ext === '.pdf';
+
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  function button(label, title, onClick, className) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (title) b.title = title;
+    if (className) b.className = className;
+    b.addEventListener('click', onClick);
+    actionsEl.appendChild(b);
+    return b;
+  }
+
+  async function copyPath() {
+    try {
+      await navigator.clipboard.writeText(filePath);
+      toast('路径已复制');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = filePath;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast('路径已复制'); }
+      catch { toast('复制失败'); }
+      ta.remove();
+    }
+  }
+
+  function download() {
+    const a = document.createElement('a');
+    a.href = fileUrl + '&download=1';
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async function reveal() {
+    try {
+      const res = await fetch('/panel/reveal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ path: filePath }),
+      });
+      const data = await res.json().catch(() => ({}));
+      toast(res.ok ? '已在资源管理器中打开' : (data.error || '打开失败'));
+    } catch {
+      toast('打开失败');
+    }
+  }
+
+  function formatBytes(n) {
+    if (!Number.isFinite(n) || n < 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  function showError(message) {
+    stage.hidden = false;
+    stage.style.cursor = 'default';
+    stage.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'card';
+    const big = document.createElement('div');
+    big.className = 'big';
+    big.textContent = '⚠️';
+    const h = document.createElement('h2');
+    h.textContent = '无法预览';
+    const p = document.createElement('p');
+    p.className = 'error';
+    p.textContent = message;
+    card.append(big, h, p);
+    stage.appendChild(card);
+  }
+
+  function showFileCard(reason) {
+    stage.hidden = false;
+    stage.style.cursor = 'default';
+    stage.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'card';
+    const big = document.createElement('div');
+    big.className = 'big';
+    big.textContent = isPdf ? '📄' : '🗂️';
+    const h = document.createElement('h2');
+    h.textContent = fileName;
+    const p = document.createElement('p');
+    p.textContent = reason || '该类型不支持内嵌预览，可下载或直接用系统程序打开。';
+    const row = document.createElement('div');
+    row.className = 'row';
+    if (isPdf) {
+      const open = document.createElement('a');
+      open.className = 'btn';
+      open.href = fileUrl;
+      open.target = '_blank';
+      open.rel = 'noreferrer';
+      open.textContent = '直接打开';
+      row.appendChild(open);
+    }
+    const dl = document.createElement('button');
+    dl.textContent = '下载';
+    dl.addEventListener('click', download);
+    const cp = document.createElement('button');
+    cp.textContent = '复制路径';
+    cp.addEventListener('click', copyPath);
+    const rv = document.createElement('button');
+    rv.textContent = '在文件夹中显示';
+    rv.addEventListener('click', reveal);
+    row.append(dl, cp, rv);
+    card.append(big, h, p, row);
+    stage.appendChild(card);
+  }
+
+  function initImage() {
+    const img = document.createElement('img');
+    img.alt = fileName;
+    img.draggable = false;
+    stage.appendChild(img);
+
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    let dragging = false;
+    let sx = 0;
+    let sy = 0;
+    let ox = 0;
+    let oy = 0;
+
+    const apply = () => {
+      img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+    };
+
+    const fit = () => {
+      const r = stage.getBoundingClientRect();
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      // 页面刚显示时 stage 可能还是 0×0；此时不要用负尺寸算出 5% 的缩放。
+      if (!iw || !ih || r.width < 20 || r.height < 20) return;
+      scale = Math.min((r.width - 32) / iw, (r.height - 32) / ih, 1);
+      scale = Math.max(scale, 0.05);
+      tx = (r.width - iw * scale) / 2;
+      ty = (r.height - ih * scale) / 2;
+      apply();
+    };
+
+    let loaded = false;
+    const onLoad = () => {
+      if (loaded) return;
+      loaded = true;
+      img.style.width = img.naturalWidth + 'px';
+      img.style.height = img.naturalHeight + 'px';
+      metaEl.textContent = [img.naturalWidth + '×' + img.naturalHeight, metaEl.textContent].filter(Boolean).join(' · ');
+      // 先直接 fit 一次；再等布局稳定后补一次（缓存图片的 load 可能早于 stage 拿到最终尺寸）。
+      fit();
+      requestAnimationFrame(() => requestAnimationFrame(fit));
+    };
+    // 先挂监听再赋 src：缓存图片的 load 可能在 src 赋值期间同步触发。
+    img.addEventListener('load', onLoad);
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => fit()).observe(stage);
+    }
+    img.addEventListener('error', () => showError('图片加载失败：文件可能已被移动，或路径不在允许目录。'));
+
+    stage.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const next = Math.min(8, Math.max(0.05, scale * factor));
+      const rect = stage.getBoundingClientRect();
+      const cx = event.clientX - rect.left;
+      const cy = event.clientY - rect.top;
+      tx = cx - (cx - tx) * (next / scale);
+      ty = cy - (cy - ty) * (next / scale);
+      scale = next;
+      apply();
+    }, { passive: false });
+
+    stage.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      dragging = true;
+      sx = event.clientX;
+      sy = event.clientY;
+      ox = tx;
+      oy = ty;
+      stage.setPointerCapture(event.pointerId);
+      stage.classList.add('dragging');
+    });
+    stage.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      tx = ox + event.clientX - sx;
+      ty = oy + event.clientY - sy;
+      apply();
+    });
+    const endDrag = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      try { stage.releasePointerCapture(event.pointerId); } catch { /* ignore */ }
+      stage.classList.remove('dragging');
+    };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+    stage.addEventListener('dblclick', fit);
+
+    button('−', '缩小', () => {
+      scale = Math.max(0.05, scale / 1.2);
+      apply();
+    }, 'icon');
+    button('适应', '适应窗口', fit);
+    button('100%', '原始大小', () => {
+      const r = stage.getBoundingClientRect();
+      scale = 1;
+      tx = (r.width - (img.naturalWidth || 0)) / 2;
+      ty = (r.height - (img.naturalHeight || 0)) / 2;
+      apply();
+    });
+    button('+', '放大', () => {
+      scale = Math.min(8, scale * 1.2);
+      apply();
+    }, 'icon');
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === '+' || event.key === '=') { scale = Math.min(8, scale * 1.2); apply(); }
+      else if (event.key === '-') { scale = Math.max(0.05, scale / 1.2); apply(); }
+      else if (event.key === '0') { const r = stage.getBoundingClientRect(); scale = 1; tx = (r.width - img.naturalWidth) / 2; ty = (r.height - img.naturalHeight) / 2; apply(); }
+      else if (event.key.toLowerCase() === 'f') fit();
+    });
+
+    // 监听都挂好后再赋 src；若已经同步加载完，onLoad 会自己跑。
+    img.src = fileUrl;
+    if (img.complete && img.naturalWidth > 0) onLoad();
+  }
+
+  function initVideo() {
+    const video = document.createElement('video');
+    video.src = fileUrl;
+    video.controls = true;
+    video.autoplay = true;
+    video.loop = true;
+    video.playsInline = true;
+    stage.appendChild(video);
+    stage.style.cursor = 'default';
+    stage.addEventListener('click', (event) => {
+      if (event.target === stage) {
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+      }
+    });
+  }
+
+  async function init() {
+    if (!filePath) return showError('缺少文件路径。');
+    // 先 HEAD 一次拿大小；同时验证权限/存在性。
+    let size = 0;
+    try {
+      const res = await fetch(fileUrl, { method: 'HEAD' });
+      if (!res.ok) {
+        let detail = 'HTTP ' + res.status;
+        try { const data = await res.json(); detail = data.error || detail; } catch { /* ignore */ }
+        return showError(detail);
+      }
+      size = Number(res.headers.get('content-length') || 0);
+    } catch (error) {
+      return showError('无法读取文件：' + (error && error.message ? error.message : error));
+    }
+    metaEl.textContent = [formatBytes(size), ext.replace('.', '').toUpperCase()].filter(Boolean).join(' · ');
+
+    stage.hidden = false;
+    if (isImage) return initImage();
+    if (isVideo) return initVideo();
+    if (isPdf) return showFileCard('PDF 可点「直接打开」交给 Chromium 阅读器，或下载后用系统程序打开。');
+    return showFileCard('');
+  }
+
+  // 通用动作
+  button('复制路径', '复制文件绝对路径', copyPath);
+  button('下载', '下载/另存为', download);
+  button('在文件夹中显示', '用资源管理器定位文件', reveal);
+
+  init();
+})();
+</script>
+</body>
+</html>

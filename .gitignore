@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+node_modules.bak*/
+
+# Build / packaging
+dist/
+out/
+build/
+.cache/
+
+# Runtime data
+logs/
+.live-frames/
+.codex-home/
+.tmp-tests/
+__pycache__/
+
+# Local configuration / secrets
+.env
+.env.*
+!.env.example
+.npmrc
+auth.json
+.credentials.json
+*.pem
+*.pfx
+*.key
+
+# Backups / logs / OS/editor noise
+*.log
+*.bak*
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

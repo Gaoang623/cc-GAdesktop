@@ -36,6 +36,11 @@ cd ../desktop && npm install && .\start-dev.cmd
 
 No API keys ship here: the server reads ~/.claude/settings.json, CLAUDE.md and .mcp.json, so set up Claude Code first.
 
+## Docs
+
+- [Configuration, environment variables, tests, security](docs/configuration.md)
+- [Screenshots and visual details](docs/showcase.md)
+
 ## License
 
 MIT © 2026 Ang Gao
